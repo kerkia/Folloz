@@ -1,0 +1,48 @@
+# Folloz's relay (server/, docs/design.md): the Worker bundled as it would be deployed, then run locally by wrangler and
+# tested end to end (test/channel.mjs, test/pace.mjs). Deploying stays a hand step (server/README.md).
+name: server
+
+on:
+  push:
+    paths:
+      - "server/**"
+      - ".github/workflows/server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Bundle (dry run)
+        run: npx --yes wrangler@4 deploy --dry-run --outdir dist
+
+      - name: Run locally and test
+        run: |
+          npx --yes wrangler@4 dev --port 8765 > dev.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8765/api/folloz/config > /dev/null; then break; fi
+            sleep 2
+          done
+          node test/channel.mjs
+          node test/pace.mjs
+
+      - name: The local server's log
+        if: failure()
+        run: tail -60 dev.log

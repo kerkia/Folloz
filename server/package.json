@@ -1,0 +1,13 @@
+{
+  "name": "folloz-server",
+  "private": true,
+  "description": "Folloz's relay: a Cloudflare Worker with Durable Objects",
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npx wrangler dev --port 8765",
+    "test": "node test/channel.mjs && node test/pace.mjs",
+    "check": "npx wrangler deploy --dry-run --outdir dist",
+    "deploy": "npx wrangler deploy"
+  }
+}

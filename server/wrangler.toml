@@ -1,0 +1,34 @@
+# The Folloz Worker (docs/design.md): the relay's API and the code links' page, on ozimut.com's routes below. Deployed by
+# hand from this folder:
+#   npx wrangler deploy
+# Local test: `npx wrangler dev --port 8765`, then `node test/channel.mjs` and `node test/pace.mjs` (BASE defaults to it).
+name = "folloz"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = false
+
+# Only these paths of ozimut.com reach the Worker; the rest of the site is not touched.
+routes = [
+  { pattern = "ozimut.com/api/folloz", zone_name = "ozimut.com" },
+  { pattern = "ozimut.com/api/folloz/*", zone_name = "ozimut.com" },
+  { pattern = "ozimut.com/z/*", zone_name = "ozimut.com" },
+]
+
+# one object per channel (channel.js); one per limited key (limits.js)
+[[durable_objects.bindings]]
+name = "CHANNEL"
+class_name = "TracChannel"
+
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TracChannel", "Gate"]
+
+# Optional settings: FOLLOZ_TILES / FOLLOZ_TILES_CREDIT / FOLLOZ_MAX_ZOOM (a map layer of one's own, maps.js),
+# FOLLOZ_ANDROID_URL / FOLLOZ_IOS_URL (the stores' pages, page.js), FOLLOZ_APNS_TOPIC (push.js).
+# Secrets (`npx wrangler secret put <name>`): FCM_SERVICE_ACCOUNT, APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID — without them
+# nothing is notified, and the rest works.
+[vars]

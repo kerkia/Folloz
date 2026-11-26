@@ -59,10 +59,11 @@ In this order, once the Apple Developer Program membership (99 USD a year) is ac
 5. **App Store Connect**: an app record « Folloz » for `com.ozimut.folloz` (the watch app goes with it). Its export
    compliance: the app encrypts the positions end to end with standard AES-GCM from the system (CryptoKit); `project.yml`
    says `ITSAppUsesNonExemptEncryption: false` (standard encryption, mass market) — confirm that answer there, or change it.
-6. **Signing for CI**: a distribution certificate (.p12) and its password, and an App Store Connect API key for automatic
-   signing. Suggested GitHub secret names: `APPLE_TEAM_ID`, `IOS_CERT_P12` (base64), `IOS_CERT_PASSWORD`,
-   `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY`. The workflow does not sign yet: a
-   signed `archive` / `exportArchive` / TestFlight upload job is to be added once they exist.
+6. **Signing for CI**: an App Store Connect API key of role **Admin** (Xcode's automatic signing creates the certificate and
+   the profiles in Apple's cloud; lower roles are refused there) and the repository secrets `APPLE_TEAM_ID`,
+   `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY` (the .p8's text). Then Actions ›
+   « ios » › « Run workflow » with « upload » ticked: the job `release` archives, signs and sends the build to TestFlight
+   (its build number the run's number).
 7. **TestFlight**: the first signed build to try on a real iPhone and Apple Watch — the two-minute test with the phone
    locked, a run followed from a second iPhone (its notifications), a code opened as a link, a watch run arriving in
    « Mes courses ».

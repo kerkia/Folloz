@@ -1,7 +1,9 @@
 # Folloz for iPhone and Apple Watch (ios/, docs/design.md): unsigned builds for the simulators — the iPhone
 # app with its Live Activity widget, its notification extension and the watch app embedded, then the watch app alone —
 # and the unit tests (sealing, the batch form, the code link, the queue, the engines, the QR codes). Signing and archiving
-# come once the owner has an Apple Developer account and has set the secrets listed in ios/README.md.
+# come once the owner has an Apple Developer account: by hand (« Run workflow », « upload » ticked) with the secrets
+# APPLE_TEAM_ID, APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID and APP_STORE_CONNECT_KEY set, the job `release`
+# archives the iPhone app (the watch app, widget and notification extension inside), signs it and sends it to TestFlight.
 name: ios
 
 on:
@@ -10,6 +12,11 @@ on:
       - "ios/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
+    inputs:
+      upload:
+        description: "Archive, sign and upload to TestFlight (needs the Apple secrets)"
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -115,3 +122,110 @@ jobs:
           name: ios-logs
           path: ios/*.log
           retention-days: 7
+
+  # By hand only: the Release archive, signed by Xcode's automatic signing with an App Store Connect API key (role Admin),
+  # sent to TestFlight. The build number is the run's number, so every upload has a new one.
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.upload
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      ASC_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+    steps:
+      - name: The signing secrets
+        id: secrets
+        working-directory: .
+        run: |
+          missing=""
+          [ -n "$APPLE_TEAM_ID" ] || missing="$missing APPLE_TEAM_ID"
+          [ -n "$ASC_KEY_ID" ] || missing="$missing APP_STORE_CONNECT_KEY_ID"
+          [ -n "$ASC_ISSUER_ID" ] || missing="$missing APP_STORE_CONNECT_ISSUER_ID"
+          [ -n "$ASC_KEY" ] || missing="$missing APP_STORE_CONNECT_KEY"
+          if [ -n "$missing" ]; then
+            echo "::warning::Nothing uploaded: these repository secrets are not set:$missing (ios/README.md)"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ok == 'true'
+
+      - name: Xcode and XcodeGen
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          latest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -n "$latest" ]; then sudo xcode-select -s "$latest"; fi
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen generate
+
+      - name: The App Store Connect key
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          # the .p8 file's text as the secret (its line breaks kept, or written « \n »)
+          printf '%b' "$ASC_KEY" > "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" || { echo "::error::APP_STORE_CONNECT_KEY is not the text of a .p8 key"; exit 1; }
+
+      - name: Archive (Release, signed)
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          set +e
+          xcodebuild archive -project Folloz.xcodeproj -scheme Folloz -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Folloz.xcarchive -derivedDataPath build/dda \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > archive.log 2>&1
+          status=$?
+          grep -E '^/[^:]+:[0-9]+(:[0-9]+)?: (fatal )?error: |^error: |xcodebuild: error|ARCHIVE FAILED' archive.log | sort -u | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+          tail -40 archive.log
+          exit $status
+
+      - name: Export and upload to TestFlight
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          set +e
+          cat > build/export.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive -archivePath build/Folloz.xcarchive -exportOptionsPlist build/export.plist \
+            -exportPath build/export -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > export.log 2>&1
+          status=$?
+          grep -E '^error: |xcodebuild: error|EXPORT FAILED|Upload failed|ERROR ITMS' export.log | sort -u | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+          tail -40 export.log
+          if [ $status -eq 0 ]; then echo "::notice::Build ${{ github.run_number }} sent to App Store Connect: it shows in TestFlight once Apple has processed it (a few minutes)."; fi
+          exit $status
+
+      - name: Forget the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+      - name: Keep the logs
+        if: always() && steps.secrets.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-logs
+          path: ios/*.log
+          retention-days: 14

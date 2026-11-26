@@ -64,10 +64,12 @@ A debug build may talk to another server: `-PozimutBase=https://…` (HTTPS only
 ## What the owner provides
 
 - **Release signing**: the secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
-  `ANDROID_KEY_PASSWORD`. Without them the release APK is unsigned.
+  `ANDROID_KEY_PASSWORD`. Without them the release APK is unsigned; with them the run also keeps `folloz-aab`, the signed
+  bundles (phone and Wear OS) Google Play takes.
 - **A Google Play developer account** for `com.ozimut.folloz` (the « Foreground service: location » declaration, the data
   safety form: precise location, sent only between Start and Stop, end-to-end encrypted to the watchers).
-- **Push**: `android/app/google-services.json` from a Firebase project whose Android app is `com.ozimut.folloz`, and that
+- **Push**: the secret `GOOGLE_SERVICES_JSON` — the `google-services.json` of a Firebase project whose Android app is
+  `com.ozimut.folloz`, in base64 (the workflow writes it to `android/app/`) —, and that
   project's service account as the Worker's secret `FCM_SERVICE_ACCOUNT` (`cd server`, `npx wrangler secret put
   FCM_SERVICE_ACCOUNT`; Ozimut's Pages project needs it too, for Ozimut's tracking alerts to a linked phone).
   Without it the app builds without Firebase: the alerts are seen only when the person's map or the list is open.

@@ -34,6 +34,17 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
+      - name: Firebase configuration (only when the secret exists)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
+            echo "Built with notifications (FCM)."
+          else
+            echo "No Firebase secret: built without notifications."
+          fi
+
       - name: Release keystore (only when the secrets exist)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -53,8 +64,10 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -o pipefail
-          gradle --no-daemon --console=plain -PversionCode=${{ github.run_number }} \
-            testDebugUnitTest assembleDebug assembleRelease lintDebug 2>&1 | tee "$RUNNER_TEMP/build.log"
+          TASKS="testDebugUnitTest assembleDebug assembleRelease lintDebug"
+          # the bundles for Google Play (phone and Wear OS) only when they can be signed
+          if [ -n "$ANDROID_KEYSTORE_PATH" ]; then TASKS="$TASKS bundleRelease"; fi
+          gradle --no-daemon --console=plain -PversionCode=${{ github.run_number }} $TASKS 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       - name: Errors as annotations
         if: always()
@@ -130,3 +143,14 @@ jobs:
           name: folloz-wearos-apks
           path: android/wear/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+      - name: Signed bundles for Google Play (phone and Wear OS)
+        if: env.ANDROID_KEYSTORE_PATH != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: folloz-aab
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/wear/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 7

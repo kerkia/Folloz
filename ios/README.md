@@ -69,7 +69,7 @@ In this order, once the Apple Developer Program membership (99 USD a year) is ac
    « Mes courses ».
 
 App Review will ask why the app tracks in the background: « live tracking of a run for the people the runner chose, only
-between Start and Stop ». The app icon is the Ozimut mark (`Resources/Assets.xcassets/AppIcon`, drawn by
+between Start and Stop ». The app icon is Folloz's « live signal » mark (`Resources/Assets.xcassets/AppIcon`, drawn by
 `tools/make_icons.py`).
 
 ## Choices made

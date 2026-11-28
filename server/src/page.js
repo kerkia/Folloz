@@ -29,10 +29,10 @@ export function page(request, env) {
   return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(T.title)}</title>
 <style>body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#f4f6f9;color:#1b2430}main{max-width:520px;margin:0 auto;padding:32px 18px}
-h1{font-size:22px}.o{color:#e8641c}.n{background:#fff;border-radius:10px;padding:12px 16px}.w{color:#5b6573;font-size:14px}
+h1{font-size:22px}.n{background:#fff;border-radius:10px;padding:12px 16px}.w{color:#5b6573;font-size:14px}
 a.b{display:block;margin:12px 0;background:#d4561a;color:#fff;text-decoration:none;padding:12px 16px;border-radius:8px;text-align:center}
 @media (prefers-color-scheme:dark){body{background:#13171c;color:#e6e9ee}.n{background:#1f252d}.w{color:#9aa4b2}}</style>
-</head><body><main><p style="font-weight:700;font-size:20px">Folloz</p><h1>${esc(T.title)}</h1>
+</head><body><main><p style="font-weight:700;font-size:20px;display:flex;align-items:center;gap:8px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><circle cx="16" cy="16" r="3.4" fill="#E8641C"/><path d="M20.90 11.00A7 7 0 0 1 20.90 21.00M11.10 21.00A7 7 0 0 1 11.10 11.00M24.47 7.50A12 12 0 0 1 24.47 24.50M7.53 24.50A12 12 0 0 1 7.53 7.50" fill="none" stroke="#1B1A17" stroke-width="2" stroke-linecap="round"/></svg>Folloz</p><h1>${esc(T.title)}</h1>
 <p>${esc(T.p)}</p>${stores}<p class="w">${esc(T.what)}</p></main></body></html>`,
   { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }

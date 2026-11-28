@@ -1,109 +1,134 @@
 # This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
 # distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-"""The apps' icons, all drawn from the Ozimut mark (ozimut.com's favicon.svg; a trademark, see TRADEMARK.md): a compass bezel — a ring with four
-ticks — and, as its needle on a bearing of 45°, the control flag's two quarters (top-right orange, bottom-left dark).
-The mark is drawn here from the same coordinates (a 32-unit box), the ring and ticks last, over the fills.
+"""Folloz's icons: the « live signal » mark (a trademark, see TRADEMARK.md), a dot sending two waves left and right.
 
-    py tools/make_icons.py        (Pillow; run from the repository's root)
+Drawn on a 32-unit box centred on (16, 16): the dot of radius 3.4, two arcs of radius 7 and two of radius 12, each
+spanning 90° to the right and to the left, strokes 2 units wide with round ends. On the app's tile (orange) the dot is
+white and the waves ink; on white (the relay's web page, server/src/page.js) the dot is orange.
 
-Writes the iPhone and Apple Watch icon (one 1024 px picture, no transparency: Apple refuses an alpha channel) and the
-Android vector drawables
-(the adaptive icon's foreground and the notification's white silhouette) from the same numbers.
+    py tools/make_icons.py
+
+writes
+- ios/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png (the iPhone and Apple Watch icon: 1024 px, no alpha)
+- android/{app,wear}/src/main/res/drawable/ic_fg.xml (the adaptive icon's foreground; its background is @color/ic_bg)
+- android/{app,wear}/src/main/res/drawable/ic_stat.xml (the notification's icon: a white silhouette)
+and prints the mark as SVG, as server/src/page.js inlines it. Needs Pillow.
 """
-from pathlib import Path
+import math
+import pathlib
 
 from PIL import Image, ImageDraw
 
-ROOT = Path(__file__).resolve().parents[1]
-ORANGE = (232, 100, 28)          # #e8641c, the control flag's orange
-INK = (27, 26, 23)               # #1b1a17, the site's text colour
-PAPER = (255, 255, 255)
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ORANGE = (232, 100, 28)   # #E8641C, the control flag's orange
+INK = (27, 26, 23)        # #1B1A17
+WHITE = (255, 255, 255)
 
-# the mark in its 32-unit box (favicon.svg)
-ORANGE_TRI = [(16, 8), (24, 16), (16, 16)]
-INK_TRI = [(8, 16), (16, 24), (16, 16)]
-RING_R, RING_W = 13.7, 1.9
-TICKS = [((16, 3.4), (16, 5.6)), ((28.6, 16), (26.4, 16)), ((16, 28.6), (16, 26.4)), ((3.4, 16), (5.6, 16))]
-TICK_W = 2.0
+DOT = 3.4
+WAVES = ((7.0, 45.6), (12.0, 45.1))   # radius, half-span in degrees
+STROKE = 2.0
+EXTENT = 13.0                          # the mark's radius from its centre, strokes included
 
 
-def mark(size, *, fill=0.78, bg=PAPER, ink=INK, ss=8):
-    """The mark centred on a square of `size` px, its ring's outer edge `fill` of the side; drawn `ss` times larger, then
-    reduced (smooth edges)."""
+def arcs(r, half):
+    """The two arcs of radius r as (start, end) points in the 32-unit box, right then left (clockwise each)."""
+    a = math.radians(half)
+    dx, dy = r * math.cos(a), r * math.sin(a)
+    right = ((16 + dx, 16 - dy), (16 + dx, 16 + dy))
+    left = ((16 - dx, 16 + dy), (16 - dx, 16 - dy))
+    return right, left
+
+
+def svg(dot="#E8641C", ink="#1B1A17"):
+    """The mark as SVG (on a transparent ground)."""
+    d = []
+    for r, half in WAVES:
+        for (x0, y0), (x1, y1) in arcs(r, half):
+            d.append(f"M{x0:.2f} {y0:.2f}A{r:g} {r:g} 0 0 1 {x1:.2f} {y1:.2f}")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+            f'<circle cx="16" cy="16" r="{DOT}" fill="{dot}"/>'
+            f'<path d="{"".join(d)}" fill="none" stroke="{ink}" stroke-width="{STROKE:g}" stroke-linecap="round"/></svg>')
+
+
+def tile(size, *, scale_to=0.36, bg=ORANGE, dot=WHITE, ink=INK, ss=8):
+    """A square picture of the mark, supersampled `ss` times; `scale_to` = the mark's radius over the picture's width."""
     big = size * ss
-    img = Image.new("RGB", (big, big), bg)
-    d = ImageDraw.Draw(img)
-    unit = big * fill / (2 * (RING_R + RING_W / 2))          # px a mark unit
-    off = big / 2 - 16 * unit
-    P = lambda p: (off + p[0] * unit, off + p[1] * unit)
-    d.polygon([P(p) for p in ORANGE_TRI], fill=ORANGE)
-    d.polygon([P(p) for p in INK_TRI], fill=ink)
-    c, r, w = P((16, 16)), RING_R * unit, RING_W * unit
-    d.ellipse([c[0] - r - w / 2, c[1] - r - w / 2, c[0] + r + w / 2, c[1] + r + w / 2], outline=ink, width=round(w))
-    tw = TICK_W * unit
-    for a, b in TICKS:
-        pa, pb = P(a), P(b)
-        d.line([pa, pb], fill=ink, width=round(tw))
-        for q in (pa, pb):                                       # round caps
-            d.ellipse([q[0] - tw / 2, q[1] - tw / 2, q[0] + tw / 2, q[1] + tw / 2], fill=ink)
-    return img.resize((size, size), Image.LANCZOS)
+    im = Image.new("RGB", (big, big), bg)
+    g = ImageDraw.Draw(im)
+    s = scale_to * big / EXTENT
+    c = big / 2
+    w = STROKE * s
+    for r, half in WAVES:
+        mid = r * s                       # the stroke's middle line
+        out = mid + w / 2                 # arc() draws its width inside the box's circle
+        box = (c - out, c - out, c + out, c + out)
+        for a0, a1 in ((-half, half), (180 - half, 180 + half)):
+            g.arc(box, a0, a1, fill=ink, width=round(w))
+        for end in arcs(r, half):
+            for (x, y) in end:
+                X, Y = c + (x - 16) * s, c + (y - 16) * s
+                g.ellipse((X - w / 2, Y - w / 2, X + w / 2, Y + w / 2), fill=ink)
+    rd = DOT * s
+    g.ellipse((c - rd, c - rd, c + rd, c + rd), fill=dot)
+    return im.resize((size, size), Image.LANCZOS)
 
 
-def android_vectors():
-    """The adaptive icon's foreground (108 dp, the mark in the 66 dp safe zone) and the notification icon (24 dp, white)."""
-    def tr(scale, off):
-        f = lambda p: f"{off + p[0] * scale:.2f},{off + p[1] * scale:.2f}"
-        return f
+def vector(size_dp, radius_dp, dot, ink, note):
+    """An Android vector drawable of the mark, its radius `radius_dp` round the centre of a `size_dp` box."""
+    s = radius_dp / EXTENT
+    o = size_dp / 2 - 16 * s
 
-    s, o = 66 / 32, 54 - 16 * 66 / 32                            # 32 units → 66 dp, centred on 54
-    f = tr(s, o)
-    fg = f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- The Ozimut mark (site/assets/favicon.svg), drawn by tools/make_icons.py: a compass bezel, and the control flag's
-     two quarters as its needle on a bearing of 45 degrees. -->
+    def q(v):
+        return o + v * s
+
+    d = []
+    for r, half in WAVES:
+        for (x0, y0), (x1, y1) in arcs(r, half):
+            d.append(f"M{q(x0):.2f},{q(y0):.2f} A{r * s:.2f},{r * s:.2f} 0 0,1 {q(x1):.2f},{q(y1):.2f}")
+    c = q(16)
+    rd = DOT * s
+    dotpath = (f"M{c - rd:.2f},{c:.2f} a{rd:.2f},{rd:.2f} 0 1,0 {2 * rd:.2f},0 "
+               f"a{rd:.2f},{rd:.2f} 0 1,0 {-2 * rd:.2f},0 Z")
+    return f"""<?xml version="1.0" encoding="utf-8"?>
+<!-- {note} tools/make_icons.py -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#E8641C" android:pathData="M{f(ORANGE_TRI[0])} L{f(ORANGE_TRI[1])} L{f(ORANGE_TRI[2])} Z" />
-    <path android:fillColor="#1B1A17" android:pathData="M{f(INK_TRI[0])} L{f(INK_TRI[1])} L{f(INK_TRI[2])} Z" />
-    <path android:strokeColor="#1B1A17" android:strokeWidth="{RING_W * s:.2f}" android:fillColor="#00000000"
-        android:pathData="M{o + 16 * s:.2f},{o + (16 - RING_R) * s:.2f} A{RING_R * s:.2f},{RING_R * s:.2f} 0 1,1 {o + 16 * s - 0.01:.2f},{o + (16 - RING_R) * s:.2f} Z" />
-    <path android:strokeColor="#1B1A17" android:strokeWidth="{TICK_W * s:.2f}" android:strokeLineCap="round"
-        android:pathData="{' '.join(f'M{f(a)} L{f(b)}' for a, b in TICKS)}" />
+    android:width="{size_dp}dp" android:height="{size_dp}dp"
+    android:viewportWidth="{size_dp}" android:viewportHeight="{size_dp}">
+    <path android:fillColor="{dot}" android:pathData="{dotpath}" />
+    <path android:strokeColor="{ink}" android:strokeWidth="{STROKE * s:.2f}" android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="{' '.join(d)}" />
 </vector>
 """
-    s2, o2 = 22 / 32, 12 - 16 * 22 / 32
-    g = tr(s2, o2)
-    stat = f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- The notification's icon: the Ozimut mark as a white silhouette (Android draws it in one colour). tools/make_icons.py -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M{g(ORANGE_TRI[0])} L{g(ORANGE_TRI[1])} L{g(ORANGE_TRI[2])} Z M{g(INK_TRI[0])} L{g(INK_TRI[1])} L{g(INK_TRI[2])} Z" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="{RING_W * s2:.2f}" android:fillColor="#00000000"
-        android:pathData="M{o2 + 16 * s2:.2f},{o2 + (16 - RING_R) * s2:.2f} A{RING_R * s2:.2f},{RING_R * s2:.2f} 0 1,1 {o2 + 16 * s2 - 0.01:.2f},{o2 + (16 - RING_R) * s2:.2f} Z" />
-</vector>
-"""
-    res = ROOT / "android/app/src/main/res/drawable"
-    (res / "ic_fg.xml").write_text(fg, encoding="utf-8", newline="\n")
-    (res / "ic_stat.xml").write_text(stat, encoding="utf-8", newline="\n")
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(text.replace("\r\n", "\n").encode("utf-8"))
 
 
 def main():
-    # iPhone and Apple Watch: one 1024 px picture each platform takes (Xcode 14+ single-size icons); the watch shows it in a circle
-    cat = ROOT / "ios/Resources/Assets.xcassets"
-    (cat / "AppIcon.appiconset").mkdir(parents=True, exist_ok=True)
-    mark(1024, fill=0.74).save(cat / "AppIcon.appiconset/icon-1024.png", optimize=True)
-    (cat / "Contents.json").write_text('{ "info" : { "author" : "xcode", "version" : 1 } }\n', encoding="utf-8", newline="\n")
-    (cat / "AppIcon.appiconset/Contents.json").write_text("""{
+    icons = ROOT / "ios/Resources/Assets.xcassets/AppIcon.appiconset"
+    icons.mkdir(parents=True, exist_ok=True)
+    tile(1024).save(icons / "icon-1024.png")
+    write(icons / "Contents.json", """{
   "images" : [
     { "filename" : "icon-1024.png", "idiom" : "universal", "platform" : "ios", "size" : "1024x1024" },
     { "filename" : "icon-1024.png", "idiom" : "universal", "platform" : "watchos", "size" : "1024x1024" }
   ],
   "info" : { "author" : "xcode", "version" : 1 }
 }
-""", encoding="utf-8", newline="\n")
-    android_vectors()
-    print("icons written")
+""")
+    # the adaptive icon: 108 dp, of which a circle of 66 dp is always shown; the mark within 30 dp of the centre
+    fg = vector(108, 30, "#FFFFFFFF", "#FF1B1A17",
+                "The adaptive icon's foreground: Folloz's live-signal mark (its background, @color/ic_bg, the orange).")
+    stat = vector(24, 11, "#FFFFFFFF", "#FFFFFFFF",
+                  "The notification's icon: Folloz's live-signal mark as a white silhouette (Android draws it in one colour).")
+    for mod in ("app", "wear"):
+        res = ROOT / f"android/{mod}/src/main/res/drawable"
+        write(res / "ic_fg.xml", fg)
+        write(res / "ic_stat.xml", stat)
+    print(svg())
 
 
 if __name__ == "__main__":

@@ -28,7 +28,7 @@ Function of ozimut.com; Ozimut's git history keeps that code (`track/`, `live/sr
   Watch app, the tests. Texts in `ios/tools/strings.py` (run it, commit its outputs). See `ios/README.md`.
 - `server/` — the relay, a Cloudflare Worker `folloz` (Durable Objects `TracChannel` per channel, `Gate` for the limits),
   served on ozimut.com's routes `/api/folloz*` and `/z/*` (`wrangler.toml`). See `server/README.md`.
-- `docs/design.md` — the contract. `tools/make_icons.py` — the apps' icons (the Ozimut mark, a trademark).
+- `docs/design.md` — the contract. `tools/make_icons.py` — the apps' icons (Folloz's « live signal » mark, a trademark).
 - `.github/workflows/` — `android.yml`, `ios.yml`, `server.yml`, each on a push touching its folder. Builds are unsigned
   until the owner's signing secrets exist (listed in the apps' READMEs).
 

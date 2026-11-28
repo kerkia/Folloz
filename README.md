@@ -44,6 +44,6 @@ Each part is built and tested by its workflow in `.github/workflows/` on every p
 
 ## Licence
 
-The code is under the [Mozilla Public License 2.0](LICENSE). The names « Folloz » and « Ozimut » and the Ozimut logo are not
+The code is under the [Mozilla Public License 2.0](LICENSE). The names « Folloz » and « Ozimut », Folloz's logo and the Ozimut logo are not
 covered by it: see [TRADEMARK.md](TRADEMARK.md). Third-party parts: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 Privacy: [PRIVACY.md](PRIVACY.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).

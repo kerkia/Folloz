@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The notification's icon: the Ozimut mark as a white silhouette (Android draws it in one colour). tools/make_icons.py -->
+<!-- The notification's icon: Folloz's live-signal mark as a white silhouette (Android draws it in one colour). tools/make_icons.py -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M12.00,6.50 L17.50,12.00 L12.00,12.00 Z M6.50,12.00 L12.00,17.50 L12.00,12.00 Z" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.31" android:fillColor="#00000000"
-        android:pathData="M12.00,2.58 A9.42,9.42 0 1,1 11.99,2.58 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M9.12,12.00 a2.88,2.88 0 1,0 5.75,0 a2.88,2.88 0 1,0 -5.75,0 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.69" android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M16.14,7.77 A5.92,5.92 0 0,1 16.14,16.23 M7.86,16.23 A5.92,5.92 0 0,1 7.86,7.77 M19.17,4.81 A10.15,10.15 0 0,1 19.17,19.19 M4.83,19.19 A10.15,10.15 0 0,1 4.83,4.81" />
 </vector>
